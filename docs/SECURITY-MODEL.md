@@ -15,7 +15,7 @@
 | Password in `ps`/process list | MySQL option file / `PGPASSFILE` / env — never `--password=` on argv |
 | CSRF on local UI | Per-session CSRF token on POSTs, plus an Origin check (cross-origin and `null` are refused) |
 | DNS rebinding (a web page reaching the local UI through a hostile domain) | Host header must be `localhost`, `127.0.0.1` or `[::1]`; other hosts get HTTP 400. LAN names go in `AVIDBACKUP_ALLOWED_HOSTS` |
-| Other programs/users on the same PC using the UI | Sign-in token generated on first run (`avidbackup token` prints it); sessions expire after 7 days; rotating the token signs everyone out; 5 failed sign-ins lock the client out for a minute |
+| Other programs/users on the same PC using the UI | Sign-in token generated on first run (the app opens a signed-in browser tab for you; it is also saved in `config/ui_token` and `avidbackup token` prints it); sessions expire after 7 days; rotating the token signs everyone out; 5 failed sign-ins lock the client out for a minute |
 | Token leaking into URLs/logs | Sign-in links carry the token in the URL fragment (`/login#t=...`), which browsers never send to the server |
 | Open redirect after sign-in | `next` accepts local paths only |
 | Cookie theft / cross-site use | Session cookie is `HttpOnly`, `SameSite=Strict`, uniquely named |

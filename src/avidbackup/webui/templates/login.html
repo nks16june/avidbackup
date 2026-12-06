@@ -2,8 +2,35 @@
 {% block title %}Sign in · {{ brand }}{% endblock %}
 {% block body %}
   <h1>Sign in</h1>
-  <p class="muted">AvidBackup needs a sign-in token. Run <code>avidbackup token</code> to print it, or open the sign-in link from the app or tray.</p>
-  <form method="post" action="{{ url_for('login_submit') }}" class="card" style="margin-top:1rem;max-width:420px;">
+  <p class="muted">AvidBackup on this computer is protected by a sign-in token, so other programs and websites cannot use it.</p>
+
+  <div class="card" style="max-width:680px;">
+    <strong>Easiest: let AvidBackup sign you in</strong>
+    <p style="margin:0.35rem 0 0;">Open <strong>AvidBackup from the Start menu</strong> (or the tray icon, then <em>Open UI</em>).
+      It opens this page again already signed in. A bookmark to <code>127.0.0.1</code> always shows this screen.</p>
+
+    <hr style="border:0;border-top:1px solid var(--line, #d7dde8);margin:1rem 0;">
+
+    {% if token_source == 'file' %}
+      <strong>Or paste the token</strong>
+      <p style="margin:0.35rem 0 0;">AvidBackup saved it in this file. Open the file with Notepad and copy the text:</p>
+      <p class="mono" style="margin:0.4rem 0 0;word-break:break-all;"><code>{{ token_path }}</code></p>
+      {% if windows %}
+        <p class="hint" style="margin:0.5rem 0 0;">Or copy it in one step. Paste this into PowerShell, then paste into the box below:<br>
+          <code>Get-Content "{{ token_path }}" | Set-Clipboard</code></p>
+      {% else %}
+        <p class="hint" style="margin:0.5rem 0 0;">Or run <code>avidbackup token</code> in a terminal.</p>
+      {% endif %}
+    {% elif token_source == 'env' %}
+      <strong>Or paste the token</strong>
+      <p style="margin:0.35rem 0 0;">It is the value of the <code>AVIDBACKUP_UI_TOKEN</code> setting for this app.</p>
+    {% else %}
+      <strong>Or paste the token</strong>
+      <p style="margin:0.35rem 0 0;">It is the <code>ui_token</code> you set in AvidBackup's settings.</p>
+    {% endif %}
+  </div>
+
+  <form method="post" action="{{ url_for('login_submit') }}" class="card" style="margin-top:1rem;max-width:680px;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="next" value="{{ next }}">
     <label for="token">Token</label>

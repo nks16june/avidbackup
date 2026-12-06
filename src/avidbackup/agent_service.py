@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
+from pathlib import Path
 
 from avidbackup.locks import pid_alive
 from avidbackup.paths import app_root
@@ -32,7 +35,44 @@ class AgentStatus:
     detail: str = ""
 
 
-def agent_ui_url() -> str:
+_UI_URL_RE = re.compile(r"^http://(127\.0\.0\.1|localhost|\[::1\]):\d{1,5}/$")
+
+
+def ui_url_file() -> Path:
+    """Where the running app records the address it is really serving on."""
+    return app_root() / "config" / "ui.url"
+
+
+def write_ui_url(url: str) -> None:
+    """Record the address in use. The app falls back to another port when 8787 is taken."""
+    try:
+        path = ui_url_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(url.strip() + "\n", encoding="utf-8")
+    except OSError as exc:
+        log.debug("Could not record the UI address: %s", exc)
+
+
+def clear_ui_url() -> None:
+    try:
+        ui_url_file().unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _recorded_ui_url(*, newer_than: float | None = None) -> str | None:
+    path = ui_url_file()
+    try:
+        if newer_than is not None and path.stat().st_mtime < newer_than:
+            return None
+        url = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return url if _UI_URL_RE.match(url) else None
+
+
+def configured_ui_url() -> str:
+    """The address from settings (default 127.0.0.1:8787), ignoring what is actually running."""
     try:
         from avidbackup.store import load_config
 
@@ -44,6 +84,38 @@ def agent_ui_url() -> str:
     except Exception:  # noqa: BLE001
         host, port = "127.0.0.1", 8787
     return f"http://{host}:{port}/"
+
+
+def agent_ui_url() -> str:
+    """Address of the running app: what it recorded, else the one from settings."""
+    if _running_agent_pid():
+        recorded = _recorded_ui_url()
+        if recorded:
+            return recorded
+    return configured_ui_url()
+
+
+def wait_for_ui_url(since: float, timeout: float = 20.0) -> str | None:
+    """Wait until an app started after `since` has recorded its address."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        url = _recorded_ui_url(newer_than=since - 1.0)
+        if url:
+            return url
+        time.sleep(0.25)
+    return None
+
+
+def signin_link(url: str) -> str:
+    """`url` with the sign-in token in the fragment, so opening it signs the browser in."""
+    try:
+        from avidbackup.store import load_config
+        from avidbackup.webui.security import resolve_ui_token, signin_url
+
+        return signin_url(url, resolve_ui_token(load_config().ui_token))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Could not build the sign-in link (%s); opening the plain address", exc)
+        return url
 
 
 def _agent_argv() -> list[str]:
@@ -219,12 +291,13 @@ def open_ui_or_start_agent(*, open_browser: bool = True) -> int:
     if status.running:
         if open_browser:
             try:
-                webbrowser.open(status.ui_url)
+                webbrowser.open(signin_link(status.ui_url))
             except Exception as exc:  # noqa: BLE001
                 log.warning("Could not open browser: %s", exc)
-        print(f"AvidBackup agent already running (pid={status.pid}) → {status.ui_url}")
+        print(f"AvidBackup agent already running (pid={status.pid}) -> {status.ui_url}")
         return 0
 
+    started_at = time.time()
     if sys.platform == "win32" and not status.installed:
         try:
             status = install_agent(start_now=True)
@@ -234,12 +307,14 @@ def open_ui_or_start_agent(*, open_browser: bool = True) -> int:
     else:
         status = start_agent()
 
+    # The new app may have had to pick another port; wait for it to say which.
+    ui_url = wait_for_ui_url(started_at) or configured_ui_url()
     if open_browser:
         try:
-            webbrowser.open(status.ui_url)
+            webbrowser.open(signin_link(ui_url))
         except Exception as exc:  # noqa: BLE001
             log.warning("Could not open browser: %s", exc)
-    print(f"AvidBackup agent → {status.ui_url} (pid={status.pid})")
+    print(f"AvidBackup agent -> {ui_url} (pid={status.pid})")
     return 0 if status.running or status.pid else 1
 
 

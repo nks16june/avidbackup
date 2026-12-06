@@ -53,7 +53,7 @@ Downloads **only the files that changed** over FTP / FTPS / SFTP, dumps your dat
 
 ![Add website form](docs/images/add-site.jpg)
 
-Opening the address by hand? Run `avidbackup token` to print your sign-in link.
+Opened `127.0.0.1` yourself (a bookmark, a typed address) and seeing a token screen? Open **AvidBackup from the Start menu** (or the tray icon, then *Open UI*) and it opens already signed in. Or paste the token from `%USERPROFILE%\.avidbackup\config\ui_token` (open it with Notepad). In a terminal, `avidbackup token` prints it with a sign-in link.
 
 ## Restoring
 

@@ -785,7 +785,9 @@ def cmd_token(args: argparse.Namespace) -> int:
     if not token:
         print("Sign-in is switched off (AVIDBACKUP_UI_AUTH=off).")
         return 0
-    base = f"http://127.0.0.1:{cfg.ui_port or 8787}"
+    from avidbackup.agent_service import agent_ui_url
+
+    base = agent_ui_url().rstrip("/")
     print(f"Token: {token}")
     print(f"Sign-in link: {signin_url(base, token)}")
     if auth_disabled_by_env():

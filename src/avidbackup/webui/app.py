@@ -34,7 +34,7 @@ from avidbackup.daystore import day_stamp
 from avidbackup.initial_full import has_completed_initial_full
 from avidbackup.live_status import build_live_status
 from avidbackup.log_tail import read_log_chunk
-from avidbackup.paths import app_root, data_root, ensure_layout
+from avidbackup.paths import app_root, data_root, ensure_layout, ui_token_path
 from avidbackup.pgtools import PgToolsError, install_postgres_tools
 from avidbackup.procutil import spawn_account_runs, spawn_cli
 from avidbackup.settings_builder import settings_from_account
@@ -62,6 +62,7 @@ from avidbackup.webui.security import (
     resolve_ui_token,
     safe_next,
     token_fingerprint,
+    ui_token_source,
 )
 
 log = logging.getLogger(__name__)
@@ -236,6 +237,15 @@ def create_app(*, bind_host: str | None = None) -> Flask:
         ui_token=resolve_ui_token(cfg0.ui_token),
         allow_nonloopback=bool(bind_host) and not is_loopback_host(bind_host or ""),
     )
+    app.config["AVIDBACKUP_UI_TOKEN_SOURCE"] = ui_token_source(cfg0.ui_token)
+
+    def login_context() -> dict:
+        source = app.config.get("AVIDBACKUP_UI_TOKEN_SOURCE", "file")
+        return {
+            "token_source": source,
+            "token_path": str(ui_token_path()) if source == "file" else "",
+            "windows": sys.platform == "win32",
+        }
 
     app.jinja_env.filters["human_bytes"] = human_bytes
     app.jinja_env.filters["human_int"] = lambda n: f"{int(n or 0):,}"
@@ -261,7 +271,7 @@ def create_app(*, bind_host: str | None = None) -> Flask:
             session.get("ui_authed") is True and session.get("ui_tok") == token_fingerprint(expected)
         ):
             return redirect(target)
-        return render_template("login.html", next=target)
+        return render_template("login.html", next=target, **login_context())
 
     @app.post("/login")
     def login_submit():
@@ -272,7 +282,7 @@ def create_app(*, bind_host: str | None = None) -> Flask:
         client = request.remote_addr or "unknown"
         if limiter.blocked(client):
             flash("Too many failed attempts. Wait a minute and try again.", "bad")
-            return render_template("login.html", next=target), 429
+            return render_template("login.html", next=target, **login_context()), 429
         if require_ui_token_match(provided, expected):
             limiter.reset(client)
             session.clear()  # fresh session after sign-in (no fixation)
@@ -283,7 +293,7 @@ def create_app(*, bind_host: str | None = None) -> Flask:
         limiter.record_failure(client)
         write_audit("login_failed", remote=client)
         flash("Invalid UI token.", "bad")
-        return render_template("login.html", next=target), 401
+        return render_template("login.html", next=target, **login_context()), 401
 
     @app.get("/")
     def index():

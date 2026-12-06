@@ -15,6 +15,10 @@ All notable changes to this project will be documented in this file.
 ### Security
 
 - UI sign-in on by default: a random token is generated on first run (`avidbackup token`); the launcher opens a fragment sign-in link
+- Fix: the installer's "Open AvidBackup" step (and `avidbackup agent open`) now opens the signed-in link instead of the bare address that showed the token screen
+- Fix: starting AvidBackup a second time opens the port it is really using (it falls back to another port when 8787 is taken); the app records it in `config/ui.url`
+- The sign-in page now explains how to sign in on a Windows install and shows where the token file is
+- Fix: `avidbackup.exe token` (and other commands) print in the terminal they are run from; the installed app has no console of its own
 - Host header allow-list (DNS-rebinding protection) and Origin check on all POSTs
 - Safe `next` redirects, login lockout, `SameSite=Strict` uniquely named session cookie, `Referrer-Policy: same-origin`
 - FTP restore to the server is now preview, then typed site ID, with a single-use expiring ticket and an audit log

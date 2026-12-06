@@ -75,6 +75,17 @@ def resolve_ui_token(configured: str = "") -> str:
     return load_or_create_ui_token()
 
 
+def ui_token_source(configured: str = "") -> str:
+    """Where the sign-in token comes from: config | env | file (generated) | off."""
+    if (configured or "").strip():
+        return "config"
+    if (os.environ.get("AVIDBACKUP_UI_TOKEN") or "").strip():
+        return "env"
+    if auth_disabled_by_env():
+        return "off"
+    return "file"
+
+
 def signin_url(base_url: str, token: str) -> str:
     """URL that signs in without the token ever reaching the server log (fragment only)."""
     base = base_url.rstrip("/")

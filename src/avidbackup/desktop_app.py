@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import atexit
 import logging
 import os
 import sys
@@ -8,6 +9,7 @@ import time
 import webbrowser
 from typing import Any
 
+from avidbackup.agent_service import clear_ui_url, write_ui_url
 from avidbackup.locks import acquire_app_lock
 from avidbackup.netutil import find_free_port
 from avidbackup.paths import app_root, ensure_layout
@@ -79,6 +81,8 @@ def run_app(
     app = create_app(bind_host=bind_host)
     open_url = signin_url(url, resolve_ui_token(cfg.ui_token))
     server = _make_server(bind_host, listen_port, app)
+    write_ui_url(url)
+    atexit.register(clear_ui_url)
     thread = threading.Thread(target=server.serve_forever, name="avidbackup-ui", daemon=True)
     thread.start()
     print(f"AvidBackup agent -> {url}")
